@@ -5,16 +5,40 @@
         id: number;
         name: string;
         breed: string;
+        status?: string;
+    }
+
+    interface Breed {
+        id: number;
+        name: string;
     }
 
     export let dogs: Dog[] = [];
     let loading = true;
     let error: string | null = null;
+    let breeds: Breed[] = [];
+    let selectedBreed: number | null = null;
+    let adoptableOnly: boolean = false;
+
+    const fetchBreeds = async () => {
+        try {
+            const response = await fetch('/api/breeds');
+            if(response.ok) {
+                breeds = await response.json();
+            }
+        } catch (err) {
+            console.error('Error fetching breeds:', err);
+        }
+    };
 
     const fetchDogs = async () => {
         loading = true;
         try {
-            const response = await fetch('/api/dogs');
+            const params = new URLSearchParams();
+            if (selectedBreed) params.append('breed_id', selectedBreed.toString());
+            if (adoptableOnly) params.append('adoptable', 'true');
+
+            const response = await fetch(`/api/dogs?${params.toString()}`);
             if(response.ok) {
                 dogs = await response.json();
             } else {
@@ -28,12 +52,42 @@
     };
 
     onMount(() => {
+        fetchBreeds();
         fetchDogs();
     });
+
+    $: {
+        if (selectedBreed !== undefined || adoptableOnly !== undefined) {
+            fetchDogs();
+        }
+    }
 </script>
 
 <div>
-    <h2 class="text-2xl font-medium mb-6 text-slate-100">Available Dogs</h2>
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8">
+        <h2 class="text-2xl font-medium text-slate-100 mb-4 sm:mb-0">Available Dogs</h2>
+        
+        <div class="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
+            <select
+                class="bg-slate-800 text-slate-100 border border-slate-700 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                bind:value={selectedBreed}
+            >
+                <option value={null}>All Breeds</option>
+                {#each breeds as breed}
+                    <option value={breed.id}>{breed.name}</option>
+                {/each}
+            </select>
+            
+            <label class="flex items-center gap-2 text-slate-100">
+                <input
+                    type="checkbox"
+                    bind:checked={adoptableOnly}
+                    class="form-checkbox h-5 w-5 text-blue-500 rounded border-slate-700 bg-slate-800 focus:ring-blue-500"
+                >
+                <span>Adoptable Only</span>
+            </label>
+        </div>
+    </div>
     
     {#if loading}
         <!-- loading animation -->
